@@ -6,7 +6,7 @@
 ![React](https://img.shields.io/badge/React-Admin%20UI-61DAFB?style=for-the-badge&logo=react&logoColor=black)
 ![Vue.js](https://img.shields.io/badge/Vue%203-Client%20UI-4FC08D?style=for-the-badge&logo=vue.js&logoColor=white)
 ![Rust](https://img.shields.io/badge/Rust-WASM%20Analytics-000000?style=for-the-badge&logo=rust&logoColor=white)
-![PostgreSQL](https://img.shields.io/badge/PostgreSQL-Prisma%20ORM-4169E1?style=for-the-badge&logo=postgresql&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL%20%2F%20SQLite-Prisma%20ORM-4169E1?style=for-the-badge&logo=postgresql&logoColor=white)
 
 > **Курсова робота** з дисципліни *«Документування програмного забезпечення та шаблони проектування»*  
 > **Національний університет «Львівська політехніка»**
@@ -20,10 +20,11 @@
 4. [Технологічний стек](#-технологічний-стек)
 5. [Структура проєкту](#-структура-проєкту)
 6. [Встановлення та запуск](#-встановлення-та-запуск)
-7. [REST API (Документація)](#-rest-api-документація)
-8. [Скріншоти та демонстрація](#-скріншоти-та-демонстрація)
-9. [План розробки (Roadmap)](#-план-розробки-roadmap)
-10. [Автор](#-автор)
+7. [Демо-облікові записи](#-демо-облікові-записи)
+8. [REST API (Документація)](#-rest-api-документація)
+9. [Скріншоти та демонстрація](#-скріншоти-та-демонстрація)
+10. [План розробки (Roadmap)](#-план-розробки-roadmap)
+11. [Автор](#-автор)
 
 ---
 
@@ -35,12 +36,12 @@
 
 ## ✨ Основний функціонал
 
-* **Облік книжкового фонду:** ведення каталогу книг (назва, автор, жанр, заставна вартість, добовий тариф прокату) та інвентарний облік фізичних примірників.
-* **Картотека читачів:** реєстрація клієнтів (ПІБ, адреса, телефон, пільгова категорія) та ведення історії багаторазових звернень.
+* **Облік книжкового фонду:** ведення каталогу книг (назва, автор, жанр, цінність видання, заставна вартість, добовий тариф прокату) та інвентарний облік фізичних примірників.
+* **Картотека читачів:** реєстрація клієнтів (ПІБ, адреса, телефон, e-mail, пільгова категорія) та ведення історії багаторазових звернень.
 * **Видача та повернення книг:** перевірка наявності вільного примірника, фіксація дати видачі та очікуваної дати повернення, прийом застави та фінансовий взаєморозрахунок при поверненні.
 * **Система знижок і штрафів:**
-  * автоматичні знижки залежно від категорії читача (звичайний, студент, пільговик);
-  * нарахування штрафів за завдану книзі шкоду (акти пошкоджень) та пені за прострочення терміну повернення.
+  * автоматичні знижки залежно від категорії читача (звичайний — `0%`, студент — `15%`, пільговик — `25%`, плюс можливість налаштування власних категорій адміністратором);
+  * нарахування штрафів за завдану книзі шкоду (пресети та довільні акти пошкоджень) та пені за прострочення терміну повернення.
 * **Аналітична звітність:**
   1. Звіт по наявному книжковому фонду.
   2. Звіт за виданими книгами із зазначенням прострочених.
@@ -54,38 +55,41 @@
 
 | Патерн (GoF) | Категорія | Колір на діаграмі | Роль у системі |
 | :--- | :--- | :--- | :--- |
-| **Singleton** | Creational | 🩷 `#FF66CC` | Єдиний пул підключення до БД (`DatabaseConnection`), фасад та фінансова книга (`FinancialLedger`). |
+| **Singleton** | Creational | 🩷 `#FF66CC` | Єдиний пул підключення до БД (`DatabaseConnection`), фасад (`LibraryFacade`) та фінансова книга (`FinancialLedger`). |
 | **Factory Method** | Creational | 🤎 `#996633` | Створення об'єкта стратегії знижки за категорією читача (`DiscountStrategyFactory`). |
 | **Builder** | Creational | 🧡 `#FF9933` | Покрокова генерація трьох типів аналітичних звітів (`ReportDirector`, `IReportBuilder`). |
 | **Facade** | Structural | 🩵 `#00CCCC` | Єдина точка входу (`LibraryFacade`) для REST-контролерів клієнтської та адмін-частини. |
 | **Decorator** | Structural | 💜 `#B266FF` | Динамічне додавання штрафів за пошкодження та прострочення до базової вартості прокату. |
 | **Strategy** | Behavioral | 💛 `#FFFF66` | Інкапсуляція алгоритмів знижок для різних категорій читачів (`IDiscountStrategy`). |
-| **Observer** | Behavioral | 💚 `#66FF66` | Автоматичне сповіщення читачів та оновлення фінансового балансу при зміні стану угоди. |
-| **State** | Behavioral | ❤️ `#FF6666` | Керування життєвим циклом угоди прокату (`Active`, `Overdue`, `Returned`). |
+| **Observer** | Behavioral | 💚 `#66FF66` | Автоматичне сповіщення читачів (`ReaderNotificationService`) та оновлення фінансового балансу (`FinancialLedger`) при зміні стану угоди. |
+| **State** | Behavioral | ❤️ `#FF6666` | Керування життєвим циклом угоди прокату (`ActiveLoanState`, `OverdueLoanState`, `ReturnedLoanState`). |
 
-> 📁 *Діаграми проєкту (`UseCases`, `UseClass`, `UseER`, `UseSequence` у форматах `.png` та `.xml`) знаходяться у папці [`docs/diagrams`](docs/diagrams).*
+> 📁 *Готові діаграми проєкту (`UseCases`, `UseClass`, `UseER`, `UseSequence` у форматах `.png` та `.xml`) знаходяться у папці [`docs/diagrams`](docs/diagrams).*
 
 ---
 
 ## 🛠 Технологічний стек
 
-* **Backend:** Node.js, Express.js, TypeScript
-* **Analytics Engine:** Rust + WebAssembly (`wasm-bindgen`) — швидкісний пакетний розрахунок прострочень та фінансових метрик без блокування Event Loop
-* **Frontend (Admin / Бібліотекар):** React + TypeScript + Tailwind CSS
-* **Frontend (Client / Читач):** Vue 3 (Composition API) + Vite
-* **Database:** PostgreSQL + Prisma ORM
+* **Backend:** Node.js 20+, Express.js 5, TypeScript, Zod, JWT
+* **Analytics Engine:** Rust + WebAssembly (`wasm-bindgen`) — швидкісний пакетний розрахунок прострочень та фінансових метрик без блокування Event Loop (із прозорим TypeScript-фолбеком)
+* **Frontend (Admin / Бібліотекар):** React 19 + TypeScript + Tailwind CSS v4 + Vite
+* **Frontend (Client / Читач):** Vue 3 (Composition API) + Pinia + Vue Router + Vite
+* **Database:** Prisma ORM (SQLite за замовчуванням для швидкого локального запуску + готова конфігурація PostgreSQL через `docker-compose.yml` та `schema.postgresql.prisma`)
 
 ---
 
 ## 📂 Структура проєкту
 
 ```text
-library-subscription-system/
-├── backend/                     # Node.js + Express + TypeScript (REST API & GoF-ядро)
+course-project/
+├── backend/                     # Node.js + Express + TypeScript (REST API, Prisma, GoF-ядро, тести)
 ├── rust-analytics-wasm/         # Модуль фінансової аналітики на Rust (WASM)
-├── frontend-admin-react/        # Адмін-панель та АРМ бібліотекаря (React)
-├── frontend-client-vue/         # Кабінет читача та каталог (Vue 3)
-├── docs/                        # Діаграми draw.io та матеріали до звіту
+├── frontend-admin-react/        # Адмін-панель та АРМ бібліотекаря (React 19)
+├── frontend-client-vue/         # Кабінет читача та каталог книг (Vue 3)
+├── docs/
+│   ├── API.md                   # Повна специфікація REST API та бізнес-правил
+│   └── diagrams/                # Діаграми draw.io (.png та .xml)
+├── docker-compose.yml           # Опційний контейнер PostgreSQL 16
 └── README.md                    # Документація проєкту
 ```
 
@@ -94,73 +98,116 @@ library-subscription-system/
 ## 🚀 Встановлення та запуск
 
 ### Передумови
-Переконайтеся, що у вас встановлено:
 * [Node.js](https://nodejs.org/) (версія 20+)
-* [PostgreSQL](https://www.postgresql.org/) (версія 15+)
-* [Rust & wasm-pack](https://rustwasm.github.io/wasm-pack/installer/) *(для збірки аналітичного модуля)*
+* *(Опційно)* [Rust & wasm-pack](https://rustwasm.github.io/wasm-pack/installer/) — для перезбірки WASM-модуля
+* *(Опційно)* [Docker](https://www.docker.com/) або локальний [PostgreSQL](https://www.postgresql.org/) 15+ (якщо потрібно працювати з PostgreSQL замість вбудованого SQLite)
 
 ### 1. Клонування репозиторію
 ```bash
-git clone https://github.com/<your-username>/library-subscription-system.git
-cd library-subscription-system
+git clone https://github.com/Davyd-Yu/course-project.git
+cd course-project
 ```
 
-### 2. Налаштування змінних середовища (`.env`)
-> ⚠️ *Блок буде доповнено фінальними параметрами після завершення розробки бекенду.*
-
-Створіть файл `backend/.env` за прикладом:
-```env
-PORT=4000
-DATABASE_URL="postgresql://user:password@localhost:5432/library_db?schema=public"
-JWT_SECRET="your_secret_key"
-```
-
-### 3. Збірка Rust WASM-модуля
+### 2. Збірка Rust WASM-модуля (опційно)
 ```bash
 cd rust-analytics-wasm
+cargo test
 wasm-pack build --target nodejs
 cd ..
 ```
+> Якщо `pkg/` не зібрано, бекенд автоматично використає еквівалентний TypeScript-рушій; якщо `pkg/` зібрано — API автоматично перемикається на `rust-wasm`.
 
-### 4. Запуск бекенду та міграцій БД
+### 3. Налаштування та запуск бекенду
+
+**Варіант А — швидкий старт (SQLite, без встановлення СУБД):**
 ```bash
 cd backend
+cp .env.example .env
 npm install
-npx prisma migrate dev
+npx prisma generate
+npx prisma db push
+npm run seed
 npm run dev
 ```
 
-### 5. Запуск фронтенду
-**Адмін-панель (React):**
+**Варіант Б — PostgreSQL через Docker Compose:**
+```bash
+docker compose up -d
+cd backend
+cp .env.example .env
+# У backend/.env вкажіть DATABASE_URL="postgresql://library:library@localhost:5432/library_db?schema=public"
+# Скопіюйте prisma/schema.postgresql.prisma у prisma/schema.prisma
+npm install
+npx prisma generate
+npx prisma db push
+npm run seed
+npm run dev
+```
+
+Бекенд запускається на `http://localhost:4000/api`.
+
+### 4. Запуск фронтендів
+**Адмін-панель та АРМ бібліотекаря (React, порт `5173`):**
 ```bash
 cd frontend-admin-react
 npm install
 npm run dev
 ```
 
-**Клієнтський кабінет (Vue 3):**
+**Клієнтський кабінет читача (Vue 3, порт `5174`):**
 ```bash
 cd frontend-client-vue
 npm install
 npm run dev
 ```
 
+### 5. Тестування
+```bash
+# Unit-тести GoF-патернів і калькуляції (Vitest)
+cd backend && npm test
+
+# Unit-тести аналітики Rust
+cd rust-analytics-wasm && cargo test
+```
+
+---
+
+## 🔑 Демо-облікові записи
+
+Після виконання `npm run seed` у системі створюються готові тестові дані (7 книг, 20 примірників, 4 читачі, 6 угод прокату):
+
+| Інтерфейс | Роль | Логін / Телефон | Пароль |
+| :--- | :--- | :--- | :--- |
+| React (`:5173`) | Адміністратор (`ADMIN`) | `admin` | `admin123` |
+| React (`:5173`) | Бібліотекар (`LIBRARIAN`) | `librarian` | `lib123` |
+| Vue 3 (`:5174`) | Читач — Студент (−15%) | `+380501112233` | *вхід за телефоном* |
+| Vue 3 (`:5174`) | Читач — Звичайний (0%) | `+380672223344` | *вхід за телефоном* |
+| Vue 3 (`:5174`) | Читач — Пільговий (−25%) | `+380933334455` | *вхід за телефоном* |
+
 ---
 
 ## 📡 REST API (Документація)
 
-> 🚧 *Розділ у процесі наповнення. Проєктна специфікація контрактів описана у [`docs/API.md`](docs/API.md).*
+Повна специфікація форматів запитів, відповідей і бізнес-правил наведена у файлі [`docs/API.md`](docs/API.md). Основні ендпоінти:
 
-| Метод | Ендпоінт | Опис | Роль |
+| Метод | Ендпоінт | Опис | Доступ |
 | :--- | :--- | :--- | :--- |
-| `GET` | `/api/books` | Отримати каталог книг та доступні примірники | Усі |
-| `POST` | `/api/books` | Додати нову книгу / примірник до фонду | Адмін |
-| `POST` | `/api/readers` | Зареєструвати нового читача в картотеці | Бібліотекар |
-| `POST` | `/api/loans` | Оформити видачу книги напрокат (з прийомом застави) | Бібліотекар |
-| `POST` | `/api/loans/:id/return` | Оформити повернення книги, штрафи та розрахунок | Бібліотекар |
-| `GET` | `/api/reports/inventory` | Звіт по наявному книжковому фонду | Адмін / Бібл. |
-| `GET` | `/api/reports/overdue` | Звіт за виданими та простроченими книгами | Адмін / Бібл. |
-| `GET` | `/api/reports/finance` | Звіт щодо фінансового стану абонемента | Адмін |
+| `GET` | `/api/health` | Перевірка стану та активного рушія аналітики | Публічний |
+| `POST` | `/api/auth/login` | Вхід адміністратора або бібліотекаря | Публічний |
+| `POST` | `/api/auth/reader-login` | Вхід читача за номером телефону | Публічний |
+| `GET` | `/api/books` | Каталог книг із фільтрами та кількістю доступних примірників | Публічний |
+| `GET` | `/api/books/:id` | Деталі книги та перелік інвентарних примірників | Публічний |
+| `POST` / `PUT` / `DELETE` | `/api/books`, `/api/books/:id`, `/api/books/:id/copies` | Керування книжковим фондом та примірниками | `ADMIN` |
+| `GET` / `POST` / `PUT` | `/api/readers`, `/api/readers/:id` | Картотека читачів та історія звернень | `LIBRARIAN`, `ADMIN` |
+| `GET` / `POST` | `/api/loans` | Перегляд угод прокату та видача книги із заставою | `LIBRARIAN`, `ADMIN` |
+| `POST` | `/api/loans/:id/quote` | Попередній розрахунок вартості повернення (Strategy + Decorator) | `LIBRARIAN`, `ADMIN` |
+| `POST` | `/api/loans/:id/return` | Закриття угоди, фіксація пошкоджень і повернення застави | `LIBRARIAN`, `ADMIN` |
+| `POST` | `/api/loans/check-overdue` | Примусова перевірка прострочених угод | `LIBRARIAN`, `ADMIN` |
+| `GET` | `/api/reports/inventory` | Звіт по наявному книжковому фонду | `LIBRARIAN`, `ADMIN` |
+| `GET` | `/api/reports/overdue` | Звіт за виданими книгами із зазначенням прострочених | `LIBRARIAN`, `ADMIN` |
+| `GET` | `/api/reports/finance` | Звіт щодо фінансового стану абонемента | `ADMIN` |
+| `GET` / `PUT` | `/api/settings`, `/api/categories`, `/api/transactions` | Налаштування штрафів, знижок і журнал транзакцій | `ADMIN` |
+| `GET` / `POST` | `/api/me`, `/api/me/notifications/read` | Особистий кабінет читача та сповіщення | `READER` |
 
 ---
 
@@ -187,13 +234,13 @@ npm run dev
 - [x] Розробка Use Cases діаграми
 - [x] Проєктування UML-діаграми класів із 8 GoF-патернами
 - [x] Проєктування ER-діаграми БД та Sequence-діаграми повернення книги
-- [ ] Реалізація GoF-патернів на TypeScript та аналітичного модуля на Rust (WASM)
-- [ ] Налаштування Prisma ORM, міграцій PostgreSQL та Seed-даних
-- [ ] Реалізація Express REST-контролерів та валідації запитів
-- [ ] Розробка інтерфейсу бібліотекаря / адміністратора (React)
-- [ ] Розробка клієнтського кабінету читача (Vue 3)
-- [ ] Написання інтеграційних тестів та фінальне тестування
-- [ ] Додавання скріншотів у README та оформлення пояснювальної записки
+- [x] Реалізація 8 GoF-патернів на TypeScript та аналітичного модуля на Rust (WASM)
+- [x] Налаштування Prisma ORM (SQLite + PostgreSQL), схеми БД та Seed-даних
+- [x] Реалізація Express REST-контролерів, JWT-авторизації та валідації запитів (Zod)
+- [ ] Розробка інтерфейсу бібліотекаря / адміністратора (React 19 + Tailwind CSS v4)
+- [ ] Розробка клієнтського кабінету читача та каталогу (Vue 3 + Pinia)
+- [x] Написання модульних тестів (Vitest + Cargo test) та end-to-end перевірка API
+- [ ] Додавання скріншотів у README та фінальне оформлення пояснювальної записки
 
 ---
 
