@@ -1,0 +1,141 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model ReaderCategory {
+  id              Int      @id @default(autoincrement())
+  code            String   @unique
+  name            String
+  discountPercent Float    @map("discount_percent")
+  description     String?
+  readers         Reader[]
+
+  @@map("reader_categories")
+}
+
+model Reader {
+  id            Int            @id @default(autoincrement())
+  categoryId    Int            @map("category_id")
+  fullName      String         @map("full_name")
+  address       String
+  phone         String         @unique
+  email         String?
+  registeredAt  DateTime       @default(now()) @map("registered_at")
+  category      ReaderCategory @relation(fields: [categoryId], references: [id])
+  loans         RentalLoan[]
+  notifications Notification[]
+
+  @@map("readers")
+}
+
+model Book {
+  id               Int        @id @default(autoincrement())
+  title            String
+  author           String
+  genre            String
+  valueTier        String     @default("STANDARD") @map("value_tier")
+  depositAmount    Float      @map("deposit_amount")
+  dailyRentalRate  Float      @map("daily_rental_rate")
+  totalCopiesCount Int        @default(0) @map("total_copies_count")
+  copies           BookCopy[]
+
+  @@map("books")
+}
+
+model BookCopy {
+  id             Int          @id @default(autoincrement())
+  bookId         Int          @map("book_id")
+  inventoryCode  String       @unique @map("inventory_code")
+  isAvailable    Boolean      @default(true) @map("is_available")
+  conditionState String       @default("GOOD") @map("condition_state")
+  notes          String?
+  book           Book         @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  loans          RentalLoan[]
+
+  @@map("book_copies")
+}
+
+model RentalLoan {
+  id                 Int                    @id @default(autoincrement())
+  readerId           Int                    @map("reader_id")
+  bookCopyId         Int                    @map("book_copy_id")
+  issueDate          DateTime               @map("issue_date")
+  expectedReturnDate DateTime               @map("expected_return_date")
+  actualReturnDate   DateTime?              @map("actual_return_date")
+  loanState          String                 @default("ACTIVE") @map("loan_state")
+  depositPaid        Float                  @map("deposit_paid")
+  baseRentalCost     Float                  @default(0) @map("base_rental_cost")
+  discountAmount     Float                  @default(0) @map("discount_amount")
+  overdueFine        Float                  @default(0) @map("overdue_fine")
+  damageFine         Float                  @default(0) @map("damage_fine")
+  finalTotalPaid     Float                  @default(0) @map("final_total_paid")
+  depositRefunded    Float                  @default(0) @map("deposit_refunded")
+  reader             Reader                 @relation(fields: [readerId], references: [id])
+  bookCopy           BookCopy               @relation(fields: [bookCopyId], references: [id])
+  damages            DamageAct[]
+  transactions       FinancialTransaction[]
+  notifications      Notification[]
+
+  @@map("rental_loans")
+}
+
+model DamageAct {
+  id            Int        @id @default(autoincrement())
+  loanId        Int        @map("loan_id")
+  damageType    String     @map("damage_type")
+  severityCoef  Float      @map("severity_coef")
+  penaltyAmount Float      @map("penalty_amount")
+  recordedAt    DateTime   @default(now()) @map("recorded_at")
+  loan          RentalLoan @relation(fields: [loanId], references: [id], onDelete: Cascade)
+
+  @@map("damage_acts")
+}
+
+model FinancialTransaction {
+  id        Int        @id @default(autoincrement())
+  loanId    Int        @map("loan_id")
+  txType    String     @map("tx_type")
+  amount    Float
+  createdAt DateTime   @default(now()) @map("created_at")
+  loan      RentalLoan @relation(fields: [loanId], references: [id], onDelete: Cascade)
+
+  @@map("financial_transactions")
+}
+
+model StaffUser {
+  id           Int    @id @default(autoincrement())
+  username     String @unique
+  passwordHash String @map("password_hash")
+  fullName     String @map("full_name")
+  role         String
+
+  @@map("staff_users")
+}
+
+model Notification {
+  id        Int         @id @default(autoincrement())
+  readerId  Int         @map("reader_id")
+  loanId    Int?        @map("loan_id")
+  type      String
+  message   String
+  isRead    Boolean     @default(false) @map("is_read")
+  createdAt DateTime    @default(now()) @map("created_at")
+  reader    Reader      @relation(fields: [readerId], references: [id], onDelete: Cascade)
+  loan      RentalLoan? @relation(fields: [loanId], references: [id], onDelete: SetNull)
+
+  @@map("notifications")
+}
+
+model AppSettings {
+  id                       Int   @id @default(1)
+  overduePenaltyMultiplier Float @default(1.5) @map("overdue_penalty_multiplier")
+  maxLoanDays              Int   @default(30) @map("max_loan_days")
+  defaultLoanDays          Int   @default(14) @map("default_loan_days")
+
+  @@map("app_settings")
+}
