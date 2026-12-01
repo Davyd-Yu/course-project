@@ -230,7 +230,9 @@ cd rust-analytics-wasm && cargo test
 ![Звіти бібліотекаря (React 19 + Rust WASM)](docs/screenshots/librarian-reports.png)
 
 ### База даних
-* `[TODO: За потреби додати скріншот таблиць PostgreSQL / Prisma Studio]`
+
+**Таблиці БД та записи угод прокату (`Prisma Studio`):**
+![Таблиці бази даних у Prisma Studio](docs/screenshots/prisma-studio.png)
 
 ---
 
@@ -247,7 +249,7 @@ cd rust-analytics-wasm && cargo test
 - [ ] Розробка клієнтського кабінету читача та каталогу (Vue 3 + Pinia)
 - [x] Написання модульних тестів (Vitest + Cargo test) та end-to-end перевірка API
 - [x] Додавання скріншотів у README
-- [ ] Фінальне оформлення пояснювальної записки
+- [x] Фінальне оформлення пояснювальної записки
 
 ---
 
