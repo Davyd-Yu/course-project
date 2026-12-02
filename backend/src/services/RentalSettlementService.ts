@@ -64,7 +64,11 @@ export class RentalSettlementService {
 
     let damageFine = 0;
     if (damageActs.length > 0) {
-      const damageDecorator = new BookDamageFineDecorator(costComponent, damageActs);
+      const damageDecorator = new BookDamageFineDecorator(
+        costComponent,
+        damageActs,
+        input.depositPaid
+      );
       damageFine = damageDecorator.getFineAmount();
       costComponent = damageDecorator;
     }

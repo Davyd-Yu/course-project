@@ -35,8 +35,8 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
-  async function loginByPhone(phone: string) {
-    const res = await api.readerLogin(phone);
+  async function loginByPhone(phone: string, pin: string) {
+    const res = await api.readerLogin(phone, pin);
     setStoredToken(res.token);
     reader.value = res.reader;
     initialized.value = true;

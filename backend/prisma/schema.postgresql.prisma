@@ -25,6 +25,7 @@ model Reader {
   address       String
   phone         String         @unique
   email         String?
+  pinHash       String         @default("") @map("pin_hash")
   registeredAt  DateTime       @default(now()) @map("registered_at")
   category      ReaderCategory @relation(fields: [categoryId], references: [id])
   loans         RentalLoan[]
@@ -61,25 +62,28 @@ model BookCopy {
 }
 
 model RentalLoan {
-  id                 Int                    @id @default(autoincrement())
-  readerId           Int                    @map("reader_id")
-  bookCopyId         Int                    @map("book_copy_id")
-  issueDate          DateTime               @map("issue_date")
-  expectedReturnDate DateTime               @map("expected_return_date")
-  actualReturnDate   DateTime?              @map("actual_return_date")
-  loanState          String                 @default("ACTIVE") @map("loan_state")
-  depositPaid        Float                  @map("deposit_paid")
-  baseRentalCost     Float                  @default(0) @map("base_rental_cost")
-  discountAmount     Float                  @default(0) @map("discount_amount")
-  overdueFine        Float                  @default(0) @map("overdue_fine")
-  damageFine         Float                  @default(0) @map("damage_fine")
-  finalTotalPaid     Float                  @default(0) @map("final_total_paid")
-  depositRefunded    Float                  @default(0) @map("deposit_refunded")
-  reader             Reader                 @relation(fields: [readerId], references: [id])
-  bookCopy           BookCopy               @relation(fields: [bookCopyId], references: [id])
-  damages            DamageAct[]
-  transactions       FinancialTransaction[]
-  notifications      Notification[]
+  id                  Int                    @id @default(autoincrement())
+  readerId            Int                    @map("reader_id")
+  bookCopyId          Int                    @map("book_copy_id")
+  issueDate           DateTime               @map("issue_date")
+  expectedReturnDate  DateTime               @map("expected_return_date")
+  actualReturnDate    DateTime?              @map("actual_return_date")
+  loanState           String                 @default("ACTIVE") @map("loan_state")
+  depositPaid         Float                  @map("deposit_paid")
+  dailyRentalRate     Float                  @default(0) @map("daily_rental_rate")
+  discountPercent     Float                  @default(0) @map("discount_percent")
+  categoryCodeAtIssue String                 @default("REGULAR") @map("category_code_at_issue")
+  baseRentalCost      Float                  @default(0) @map("base_rental_cost")
+  discountAmount      Float                  @default(0) @map("discount_amount")
+  overdueFine         Float                  @default(0) @map("overdue_fine")
+  damageFine          Float                  @default(0) @map("damage_fine")
+  finalTotalPaid      Float                  @default(0) @map("final_total_paid")
+  depositRefunded     Float                  @default(0) @map("deposit_refunded")
+  reader              Reader                 @relation(fields: [readerId], references: [id])
+  bookCopy            BookCopy               @relation(fields: [bookCopyId], references: [id])
+  damages             DamageAct[]
+  transactions        FinancialTransaction[]
+  notifications       Notification[]
 
   @@map("rental_loans")
 }

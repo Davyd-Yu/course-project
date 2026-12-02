@@ -15,7 +15,7 @@
 | `LIBRARIAN` | Бібліотекар — картотека, видача/повернення, звіти по фонду та простроченнях | `POST /auth/login` |
 | `READER` | Читач — власний кабінет | `POST /auth/reader-login` |
 
-Демо-облікові записи (seed): `admin / admin123`, `librarian / lib123`; читачі входять за номером телефону (напр. `+380501112233`).
+Демо-облікові записи (seed): `admin / admin123`, `librarian / lib123`; читачі входять за номером телефону та PIN-кодом (напр. `+380501112233`, PIN `1234`).
 
 ---
 
@@ -26,7 +26,7 @@ Body: `{ "username": "admin", "password": "admin123" }`
 200: `{ "token": "jwt", "user": { "id": 1, "username": "admin", "fullName": "…", "role": "ADMIN" } }`
 
 ### `POST /auth/reader-login`
-Body: `{ "phone": "+380501112233" }`
+Body: `{ "phone": "+380501112233", "pin": "1234" }`
 200: `{ "token": "jwt", "reader": Reader }`
 
 ### `GET /auth/me` (будь-яка роль)
@@ -153,9 +153,10 @@ type Settings = { overduePenaltyMultiplier: number; maxLoanDays: number; default
 
 ## Бізнес-правила розрахунку
 
-* Застава при видачі = `book.depositAmount`.
+* При видачі книги в угоді прокату фіксуються `depositPaid`, `dailyRentalRate`, `discountPercent` та `categoryCodeAtIssue`, тому подальше редагування тарифів не змінює умови відкритих угод.
+* `returnDate` має належати діапазону `[issueDate, today]`.
 * `rentalDays = max(1, днів між issueDate і returnDate)`; `overdueDays = max(0, днів між expectedReturnDate і returnDate)`.
 * Базова вартість = `dailyRentalRate × rentalDays`, далі знижка категорії читача (Strategy).
 * Пеня за прострочення (Decorator) = `overdueDays × dailyRentalRate × overduePenaltyMultiplier` (типово 1.5).
-* Штраф за пошкодження (Decorator) = `Σ depositAmount × severityCoef` по кожному акту.
+* Штраф за пошкодження (Decorator) = `min(depositPaid, Σ depositAmount × severityCoef)` — сумарний штраф за актами пошкоджень обмежено 100% застави; при повній втраті чи знищенні примірник списується (`isAvailable = false`).
 * `depositRefundToReader = max(0, depositPaid − totalPayable)`, `additionalPaymentRequired = max(0, totalPayable − depositPaid)`.

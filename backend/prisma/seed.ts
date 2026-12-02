@@ -1,6 +1,6 @@
 import bcrypt from 'bcryptjs';
 import { PrismaClient } from '@prisma/client';
-import { addUtcDays, toUtcDateOnly } from '../src/domain/types';
+import { addUtcDays, normalizePhone, toUtcDateOnly } from '../src/domain/types';
 
 const prisma = new PrismaClient();
 
@@ -164,12 +164,15 @@ async function main() {
     createdBooks.push({ book, copies });
   }
 
+  const demoReaderPinHash = await bcrypt.hash('1234', 10);
+
   const reader1 = await prisma.reader.create({
     data: {
       fullName: 'Шевченко Тарас Андрійович',
       address: 'м. Львів, вул. Степана Бандери, 12, кв. 45',
-      phone: '+380501112233',
+      phone: normalizePhone('+380501112233'),
       email: 'taras.shevchenko@lpnu.ua',
+      pinHash: demoReaderPinHash,
       categoryId: catStudent.id,
     },
   });
@@ -178,8 +181,9 @@ async function main() {
     data: {
       fullName: 'Бондаренко Олена Ігорівна',
       address: 'м. Львів, просп. Свободи, 28, кв. 9',
-      phone: '+380672223344',
+      phone: normalizePhone('+380672223344'),
       email: 'olena.bondarenko@example.com',
+      pinHash: demoReaderPinHash,
       categoryId: catRegular.id,
     },
   });
@@ -188,8 +192,9 @@ async function main() {
     data: {
       fullName: 'Лисенко Микола Григорович',
       address: 'м. Львів, вул. Личаківська, 84, кв. 3',
-      phone: '+380933334455',
+      phone: normalizePhone('+380933334455'),
       email: null,
+      pinHash: demoReaderPinHash,
       categoryId: catPrivileged.id,
     },
   });
@@ -198,8 +203,9 @@ async function main() {
     data: {
       fullName: 'Савченко Марія Дмитрівна',
       address: 'м. Львів, вул. Наукова, 19, кв. 112',
-      phone: '+380664445566',
+      phone: normalizePhone('+380664445566'),
       email: 'mariia.savchenko@example.com',
+      pinHash: demoReaderPinHash,
       categoryId: catRegular.id,
     },
   });
@@ -221,6 +227,9 @@ async function main() {
       expectedReturnDate: loan1Expected,
       loanState: 'ACTIVE',
       depositPaid: createdBooks[0].book.depositAmount,
+      dailyRentalRate: createdBooks[0].book.dailyRentalRate,
+      discountPercent: catStudent.discountPercent,
+      categoryCodeAtIssue: catStudent.code,
     },
   });
   await prisma.financialTransaction.create({
@@ -250,6 +259,9 @@ async function main() {
       expectedReturnDate: loan2Expected,
       loanState: 'ACTIVE',
       depositPaid: createdBooks[3].book.depositAmount,
+      dailyRentalRate: createdBooks[3].book.dailyRentalRate,
+      discountPercent: catRegular.discountPercent,
+      categoryCodeAtIssue: catRegular.code,
     },
   });
   await prisma.financialTransaction.create({
@@ -271,6 +283,9 @@ async function main() {
       expectedReturnDate: loan3Expected,
       loanState: 'OVERDUE',
       depositPaid: createdBooks[1].book.depositAmount,
+      dailyRentalRate: createdBooks[1].book.dailyRentalRate,
+      discountPercent: catStudent.discountPercent,
+      categoryCodeAtIssue: catStudent.code,
     },
   });
   await prisma.financialTransaction.create({
@@ -300,6 +315,9 @@ async function main() {
       expectedReturnDate: loan4Expected,
       loanState: 'OVERDUE',
       depositPaid: createdBooks[4].book.depositAmount,
+      dailyRentalRate: createdBooks[4].book.dailyRentalRate,
+      discountPercent: catRegular.discountPercent,
+      categoryCodeAtIssue: catRegular.code,
     },
   });
   await prisma.financialTransaction.create({
@@ -319,6 +337,9 @@ async function main() {
       actualReturnDate: loan5Return,
       loanState: 'RETURNED',
       depositPaid: 240,
+      dailyRentalRate: 8,
+      discountPercent: catPrivileged.discountPercent,
+      categoryCodeAtIssue: catPrivileged.code,
       baseRentalCost: 72,
       discountAmount: 18,
       overdueFine: 0,
@@ -353,6 +374,9 @@ async function main() {
       actualReturnDate: loan6Return,
       loanState: 'RETURNED',
       depositPaid: 420,
+      dailyRentalRate: 12,
+      discountPercent: catRegular.discountPercent,
+      categoryCodeAtIssue: catRegular.code,
       baseRentalCost: 204,
       discountAmount: 0,
       overdueFine: 54,

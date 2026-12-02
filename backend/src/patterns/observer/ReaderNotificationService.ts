@@ -43,4 +43,8 @@ export class ReaderNotificationService implements IRentalObserver {
     this.pendingNotifications = this.pendingNotifications.filter((n) => n.loanId !== loanId);
     return matched;
   }
+
+  public clearPendingNotifications(loanId: number): void {
+    this.pendingNotifications = this.pendingNotifications.filter((n) => n.loanId !== loanId);
+  }
 }

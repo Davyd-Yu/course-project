@@ -2,7 +2,7 @@ import bcrypt from 'bcryptjs';
 import { Router } from 'express';
 import { z } from 'zod';
 import { DatabaseConnection } from '../config/DatabaseConnection';
-import { StaffRole } from '../domain/types';
+import { StaffRole, normalizePhone } from '../domain/types';
 import { AuthenticatedRequest, requireAuth, signAuthToken } from '../middleware/auth';
 import { AppError } from '../middleware/errors';
 
@@ -16,6 +16,7 @@ const staffLoginSchema = z.object({
 
 const readerLoginSchema = z.object({
   phone: z.string().min(5, 'Вкажіть номер телефону'),
+  pin: z.string().min(4, 'Введіть PIN-код (мінімум 4 символи)'),
 });
 
 router.post('/login', async (req, res) => {
@@ -50,14 +51,17 @@ router.post('/login', async (req, res) => {
 });
 
 router.post('/reader-login', async (req, res) => {
-  const { phone } = readerLoginSchema.parse(req.body);
-  const normalized = phone.trim().replace(/[\s()-]/g, '');
+  const { phone, pin } = readerLoginSchema.parse(req.body);
+  const normalized = normalizePhone(phone);
 
-  const readers = await db.reader.findMany({ include: { category: true } });
-  const reader = readers.find((r) => r.phone.replace(/[\s()-]/g, '') === normalized);
+  const reader = await db.reader.findUnique({
+    where: { phone: normalized },
+    include: { category: true },
+  });
 
-  if (!reader) {
-    throw new AppError(401, 'Читача з таким номером телефону не знайдено в картотеці');
+  const validPin = Boolean(reader?.pinHash) && (await bcrypt.compare(pin.trim(), reader!.pinHash));
+  if (!reader || !validPin) {
+    throw new AppError(401, 'Невірний номер телефону або PIN-код');
   }
 
   const token = signAuthToken({

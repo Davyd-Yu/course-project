@@ -23,6 +23,7 @@ export function ReadersPage({
     phone: '',
     email: '',
     categoryId: 0,
+    pin: '',
   });
   const [saving, setSaving] = useState(false);
 
@@ -56,6 +57,7 @@ export function ReadersPage({
       phone: '',
       email: '',
       categoryId: categories[0]?.id ?? 1,
+      pin: '',
     });
     setFormOpen(true);
   }
@@ -68,6 +70,7 @@ export function ReadersPage({
       phone: reader.phone,
       email: reader.email ?? '',
       categoryId: reader.category.id,
+      pin: '',
     });
     setFormOpen(true);
   }
@@ -82,6 +85,7 @@ export function ReadersPage({
         phone: form.phone,
         email: form.email.trim() || null,
         categoryId: Number(form.categoryId),
+        ...(form.pin.trim() ? { pin: form.pin.trim() } : {}),
       };
       if (editing) {
         await api.updateReader(editing.id, payload);
@@ -257,19 +261,35 @@ export function ReadersPage({
               className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
             />
           </div>
-          <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-700">Категорія читача</label>
-            <select
-              value={form.categoryId}
-              onChange={(e) => setForm({ ...form, categoryId: Number(e.target.value) })}
-              className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
-            >
-              {categories.map((cat) => (
-                <option key={cat.id} value={cat.id}>
-                  {cat.name} — знижка {cat.discountPercent}%
-                </option>
-              ))}
-            </select>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-slate-700">Категорія читача</label>
+              <select
+                value={form.categoryId}
+                onChange={(e) => setForm({ ...form, categoryId: Number(e.target.value) })}
+                className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
+              >
+                {categories.map((cat) => (
+                  <option key={cat.id} value={cat.id}>
+                    {cat.name} — знижка {cat.discountPercent}%
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-slate-700">
+                {editing ? 'Новий PIN-код (необов’язково)' : 'PIN-код (типово — останні 4 цифри)'}
+              </label>
+              <input
+                type="text"
+                minLength={4}
+                maxLength={32}
+                placeholder={editing ? 'Залиште порожнім без змін' : 'За замовчуванням: 4 останні цифри'}
+                value={form.pin}
+                onChange={(e) => setForm({ ...form, pin: e.target.value })}
+                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+              />
+            </div>
           </div>
           <div className="flex justify-end gap-2 pt-2">
             <button

@@ -49,6 +49,12 @@ const readerSchema = z.object({
   phone: z.string().min(5, 'Вкажіть телефон'),
   email: z.string().email('Некоректний e-mail').nullable().optional().or(z.literal('')),
   categoryId: z.number().int().positive(),
+  pin: z
+    .string()
+    .min(4, 'PIN-код має містити мінімум 4 символи')
+    .max(32)
+    .optional()
+    .or(z.literal('')),
 });
 
 const issueLoanSchema = z.object({
@@ -142,6 +148,7 @@ router.post('/readers', requireAuth, requireRoles('LIBRARIAN', 'ADMIN'), async (
   const reader = await facade.createReader({
     ...parsed,
     email: parsed.email || null,
+    pin: parsed.pin || undefined,
   });
   res.status(201).json(reader);
 });
@@ -151,6 +158,7 @@ router.put('/readers/:id', requireAuth, requireRoles('LIBRARIAN', 'ADMIN'), asyn
   const reader = await facade.updateReader(parseId(req.params.id), {
     ...parsed,
     email: parsed.email || null,
+    pin: parsed.pin || undefined,
   });
   res.json(reader);
 });
