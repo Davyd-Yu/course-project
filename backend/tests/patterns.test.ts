@@ -4,7 +4,7 @@ import {
   calculateFinancialSummary,
 } from '../src/analytics/analyticsEngine';
 import { DatabaseConnection } from '../src/config/DatabaseConnection';
-import { ReaderCategoryCode } from '../src/domain/types';
+import { ReaderCategoryCode, normalizePhone } from '../src/domain/types';
 import {
   FinancialStateReportBuilder,
   InventoryReportBuilder,
@@ -197,5 +197,50 @@ describe('GoF Patterns — Library Subscription System (Variant 20)', () => {
     );
     expect(finReport.type).toBe('finance');
     expect(finReport.rows).toHaveLength(4);
+  });
+
+  it('Audit fixes: caps cumulative damage fine at 100% of deposit, normalizes phones, clears observer buffers', () => {
+    const service = new RentalSettlementService();
+    const { settlement } = service.calculateSettlement({
+      bookDailyRate: 15,
+      depositPaid: 400,
+      rentalDays: 5,
+      overdueDays: 0,
+      overduePenaltyMultiplier: 1.5,
+      readerCategoryCode: 'REGULAR',
+      discountPercent: 0,
+      damages: [
+        { damageType: 'LOST_OR_RUINED', severityCoef: 1.0 },
+        { damageType: 'SPINE_BROKEN', severityCoef: 0.5 },
+      ],
+    });
+
+    // Without the cap, 1.0 + 0.5 would be 600 (150% of deposit).
+    expect(settlement.damageFine).toBe(400);
+    expect(settlement.totalPayable).toBe(475); // 5 * 15 + 400
+
+    expect(normalizePhone('+380 50 111 22 33')).toBe('+380501112233');
+    expect(normalizePhone(' +380 (50) 111-22-33 ')).toBe('+380501112233');
+
+    const ledger = FinancialLedger.getInstance();
+    const notifier = new ReaderNotificationService();
+    const failedLoan = new RentalLoan(
+      777,
+      1,
+      2,
+      'Тестова книга',
+      new Date('2026-11-01T00:00:00Z'),
+      new Date('2026-11-10T00:00:00Z'),
+      300,
+      'ACTIVE'
+    );
+    failedLoan.attach(ledger);
+    failedLoan.attach(notifier);
+    failedLoan.markIssued();
+
+    ledger.clearPendingTransactions(777);
+    notifier.clearPendingNotifications(777);
+    expect(ledger.drainPendingTransactions(777)).toHaveLength(0);
+    expect(notifier.drainPendingNotifications(777)).toHaveLength(0);
   });
 });

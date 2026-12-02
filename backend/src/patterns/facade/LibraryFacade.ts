@@ -1,3 +1,4 @@
+import bcrypt from 'bcryptjs';
 import { Prisma } from '@prisma/client';
 import {
   analyzeOverduePortfolio,
@@ -16,6 +17,7 @@ import {
   addUtcDays,
   diffUtcDays,
   formatDateOnly,
+  normalizePhone,
   round2,
   toUtcDateOnly,
 } from '../../domain/types';
@@ -343,14 +345,21 @@ export class LibraryFacade {
   public async deleteBook(id: number): Promise<void> {
     const book = await this.db.book.findUnique({
       where: { id },
-      include: { copies: { include: { loans: { where: { loanState: { not: 'RETURNED' } } } } } },
+      include: { copies: { include: { loans: { select: { id: true, loanState: true } } } } },
     });
     if (!book) {
       throw new AppError(404, 'Книгу не знайдено');
     }
-    const hasUnreturned = book.copies.some((c) => !c.isAvailable || c.loans.length > 0);
-    if (hasUnreturned) {
+    const hasOpenLoans = book.copies.some((c) => c.loans.some((l) => l.loanState !== 'RETURNED'));
+    if (hasOpenLoans) {
       throw new AppError(409, 'Неможливо видалити книгу, оскільки є неповернуті примірники на руках');
+    }
+    const hasAnyLoans = book.copies.some((c) => c.loans.length > 0);
+    if (hasAnyLoans) {
+      throw new AppError(
+        409,
+        'Неможливо видалити книгу, оскільки за нею існує історія прокатів та фінансових операцій'
+      );
     }
     await this.db.book.delete({ where: { id } });
   }
@@ -447,12 +456,14 @@ export class LibraryFacade {
       orderBy: { id: 'desc' },
     });
     const q = search?.trim().toLowerCase() ?? '';
+    const qDigits = q.replace(/\D/g, '');
     return readers
       .filter((r) => {
         if (!q) return true;
         return (
           r.fullName.toLowerCase().includes(q) ||
           r.phone.toLowerCase().includes(q) ||
+          (qDigits.length >= 3 && r.phone.replace(/\D/g, '').includes(qDigits)) ||
           r.address.toLowerCase().includes(q)
         );
       })
@@ -489,18 +500,32 @@ export class LibraryFacade {
     phone: string;
     email?: string | null;
     categoryId: number;
+    pin?: string;
   }) {
+    const normalizedPhone = normalizePhone(input.phone);
+    if (normalizedPhone.replace(/\D/g, '').length < 5) {
+      throw new AppError(400, 'Вкажіть коректний номер телефону');
+    }
+    const duplicate = await this.db.reader.findUnique({ where: { phone: normalizedPhone } });
+    if (duplicate) {
+      throw new AppError(409, 'Читач із таким номером телефону вже зареєстрований');
+    }
     const cat = await this.db.readerCategory.findUnique({ where: { id: input.categoryId } });
     if (!cat) {
       throw new AppError(400, 'Обрана категорія читача не існує');
     }
+    const digitsOnly = normalizedPhone.replace(/\D/g, '');
+    const rawPin = input.pin?.trim() || digitsOnly.slice(-4) || '1234';
+    const pinHash = await bcrypt.hash(rawPin, 10);
+
     const created = await this.db.reader.create({
       data: {
         fullName: input.fullName.trim(),
         address: input.address.trim(),
-        phone: input.phone.trim(),
+        phone: normalizedPhone,
         email: input.email?.trim() || null,
         categoryId: input.categoryId,
+        pinHash,
       },
       include: { category: true },
     });
@@ -515,24 +540,35 @@ export class LibraryFacade {
       phone: string;
       email?: string | null;
       categoryId: number;
+      pin?: string;
     }
   ) {
     const existing = await this.db.reader.findUnique({ where: { id } });
     if (!existing) {
       throw new AppError(404, 'Читача не знайдено');
     }
+    const normalizedPhone = normalizePhone(input.phone);
+    if (normalizedPhone.replace(/\D/g, '').length < 5) {
+      throw new AppError(400, 'Вкажіть коректний номер телефону');
+    }
+    const duplicate = await this.db.reader.findUnique({ where: { phone: normalizedPhone } });
+    if (duplicate && duplicate.id !== id) {
+      throw new AppError(409, 'Читач із таким номером телефону вже зареєстрований');
+    }
     const cat = await this.db.readerCategory.findUnique({ where: { id: input.categoryId } });
     if (!cat) {
       throw new AppError(400, 'Обрана категорія читача не існує');
     }
+    const nextPinHash = input.pin?.trim() ? await bcrypt.hash(input.pin.trim(), 10) : undefined;
     const updated = await this.db.reader.update({
       where: { id },
       data: {
         fullName: input.fullName.trim(),
         address: input.address.trim(),
-        phone: input.phone.trim(),
+        phone: normalizedPhone,
         email: input.email?.trim() || null,
         categoryId: input.categoryId,
+        ...(nextPinHash ? { pinHash: nextPinHash } : {}),
       },
       include: { category: true },
     });
@@ -604,73 +640,90 @@ export class LibraryFacade {
     const issueDate = toUtcDateOnly(new Date());
     const expectedReturnDate = addUtcDays(issueDate, input.days);
     const depositPaid = round2(book.depositAmount);
+    const dailyRentalRate = round2(book.dailyRentalRate);
+    const discountPercent = round2(reader.category.discountPercent);
+    const categoryCodeAtIssue = reader.category.code;
 
-    const createdLoan = await this.db.$transaction(async (tx) => {
-      const updatedCount = await tx.bookCopy.updateMany({
-        where: { id: availableCopy.id, isAvailable: true },
-        data: { isAvailable: false },
-      });
-      if (updatedCount.count === 0) {
-        throw new AppError(409, 'Обраний примірник щойно було видано іншому читачу');
-      }
+    let createdLoanId: number | null = null;
+    let createdLoan: LoanWithRelations;
+    try {
+      createdLoan = await this.db.$transaction(async (tx) => {
+        const updatedCount = await tx.bookCopy.updateMany({
+          where: { id: availableCopy.id, isAvailable: true },
+          data: { isAvailable: false },
+        });
+        if (updatedCount.count === 0) {
+          throw new AppError(409, 'Обраний примірник щойно було видано іншому читачу');
+        }
 
-      const dbLoan = await tx.rentalLoan.create({
-        data: {
-          readerId: reader.id,
-          bookCopyId: availableCopy.id,
+        const dbLoan = await tx.rentalLoan.create({
+          data: {
+            readerId: reader.id,
+            bookCopyId: availableCopy.id,
+            issueDate,
+            expectedReturnDate,
+            loanState: 'ACTIVE',
+            depositPaid,
+            dailyRentalRate,
+            discountPercent,
+            categoryCodeAtIssue,
+          },
+        });
+        createdLoanId = dbLoan.id;
+
+        const domainLoan = new RentalLoan(
+          dbLoan.id,
+          reader.id,
+          availableCopy.id,
+          book.title,
           issueDate,
           expectedReturnDate,
-          loanState: 'ACTIVE',
           depositPaid,
-        },
-      });
+          'ACTIVE'
+        );
+        domainLoan.attach(this.ledger);
+        domainLoan.attach(this.notificationService);
+        domainLoan.markIssued();
 
-      const domainLoan = new RentalLoan(
-        dbLoan.id,
-        reader.id,
-        availableCopy.id,
-        book.title,
-        issueDate,
-        expectedReturnDate,
-        depositPaid,
-        'ACTIVE'
-      );
-      domainLoan.attach(this.ledger);
-      domainLoan.attach(this.notificationService);
-      domainLoan.markIssued();
+        const ledgerRecords = this.ledger.drainPendingTransactions(dbLoan.id);
+        for (const rec of ledgerRecords) {
+          await tx.financialTransaction.create({
+            data: {
+              loanId: rec.loanId,
+              txType: rec.txType,
+              amount: rec.amount,
+            },
+          });
+        }
 
-      const ledgerRecords = this.ledger.drainPendingTransactions(dbLoan.id);
-      for (const rec of ledgerRecords) {
-        await tx.financialTransaction.create({
-          data: {
-            loanId: rec.loanId,
-            txType: rec.txType,
-            amount: rec.amount,
+        const notifs = this.notificationService.drainPendingNotifications(dbLoan.id);
+        for (const notif of notifs) {
+          await tx.notification.create({
+            data: {
+              readerId: notif.readerId,
+              loanId: notif.loanId,
+              type: notif.type,
+              message: notif.message,
+            },
+          });
+        }
+
+        return tx.rentalLoan.findUniqueOrThrow({
+          where: { id: dbLoan.id },
+          include: {
+            reader: { include: { category: true } },
+            bookCopy: { include: { book: true } },
+            damages: true,
           },
         });
-      }
-
-      const notifs = this.notificationService.drainPendingNotifications(dbLoan.id);
-      for (const notif of notifs) {
-        await tx.notification.create({
-          data: {
-            readerId: notif.readerId,
-            loanId: notif.loanId,
-            type: notif.type,
-            message: notif.message,
-          },
-        });
-      }
-
-      return tx.rentalLoan.findUniqueOrThrow({
-        where: { id: dbLoan.id },
-        include: {
-          reader: { include: { category: true } },
-          bookCopy: { include: { book: true } },
-          damages: true,
-        },
       });
-    });
+    } catch (err) {
+      if (createdLoanId !== null) {
+        this.ledger.clearPendingTransactions(createdLoanId);
+        this.notificationService.clearPendingNotifications(createdLoanId);
+      }
+      throw err;
+    }
 
     return this.mapLoan(createdLoan);
   }
@@ -681,24 +734,39 @@ export class LibraryFacade {
     returnDateStr?: string
   ) {
     const settings = await this.getSettings();
-    const returnDate = returnDateStr ? toUtcDateOnly(returnDateStr) : toUtcDateOnly(new Date());
+    const today = toUtcDateOnly(new Date());
+    const returnDate = returnDateStr ? toUtcDateOnly(returnDateStr) : today;
     const issueDay = toUtcDateOnly(loan.issueDate);
 
     if (returnDate.getTime() < issueDay.getTime()) {
       throw new AppError(400, 'Дата повернення не може передувати даті видачі книги');
     }
+    if (returnDate.getTime() > today.getTime()) {
+      throw new AppError(400, 'Дата повернення не може бути у майбутньому');
+    }
 
     const rentalDays = Math.max(1, diffUtcDays(issueDay, returnDate));
     const overdueDays = Math.max(0, diffUtcDays(loan.expectedReturnDate, returnDate));
 
+    const hasIssueSnapshot = loan.dailyRentalRate > 0;
+    const bookDailyRate = hasIssueSnapshot
+      ? loan.dailyRentalRate
+      : loan.bookCopy.book.dailyRentalRate;
+    const discountPercent = hasIssueSnapshot
+      ? loan.discountPercent
+      : loan.reader.category.discountPercent;
+    const readerCategoryCode = hasIssueSnapshot
+      ? loan.categoryCodeAtIssue
+      : loan.reader.category.code;
+
     return this.settlementService.calculateSettlement({
-      bookDailyRate: loan.bookCopy.book.dailyRentalRate,
+      bookDailyRate,
       depositPaid: loan.depositPaid,
       rentalDays,
       overdueDays,
       overduePenaltyMultiplier: settings.overduePenaltyMultiplier,
-      readerCategoryCode: loan.reader.category.code,
-      discountPercent: loan.reader.category.discountPercent,
+      readerCategoryCode,
+      discountPercent,
       damages,
     });
   }
@@ -752,101 +820,124 @@ export class LibraryFacade {
       input.returnDate
     );
 
-    const domainLoan = new RentalLoan(
-      loan.id,
-      loan.readerId,
-      loan.bookCopyId,
-      loan.bookCopy.book.title,
-      loan.issueDate,
-      loan.expectedReturnDate,
-      loan.depositPaid,
-      loan.loanState as LoanStatus
-    );
-    domainLoan.attach(this.ledger);
-    domainLoan.attach(this.notificationService);
-
-    try {
-      const finesPaid = round2(settlement.overdueFine + settlement.damageFine);
-      domainLoan.completeReturn(
-        settlement.rentAfterDiscount,
-        finesPaid,
-        settlement.depositRefundToReader
-      );
-    } catch (err) {
-      throw new AppError(409, err instanceof Error ? err.message : 'Неможливо закрити угоду');
-    }
-
     const maxSeverity = input.damages.reduce((m, d) => Math.max(m, d.severityCoef), 0);
-    const nextCondition: ConditionState =
-      maxSeverity >= 0.35 ? 'DAMAGED' : maxSeverity > 0 ? 'WORN' : (loan.bookCopy.conditionState as ConditionState);
+    const isLostOrRuined =
+      maxSeverity >= 1.0 ||
+      input.damages.some(
+        (d) =>
+          d.damageType === 'LOST_OR_RUINED' ||
+          d.damageType.toLowerCase().includes('втрата') ||
+          d.damageType.toLowerCase().includes('знищен')
+      );
+    const nextCondition: ConditionState = isLostOrRuined || maxSeverity >= 0.35
+      ? 'DAMAGED'
+      : maxSeverity > 0
+        ? 'WORN'
+        : (loan.bookCopy.conditionState as ConditionState);
 
-    const updatedLoan = await this.db.$transaction(async (tx) => {
-      for (const act of damageActs) {
-        await tx.damageAct.create({
+    let updatedLoan: LoanWithRelations;
+    try {
+      updatedLoan = await this.db.$transaction(async (tx) => {
+        const claimed = await tx.rentalLoan.updateMany({
+          where: { id: loan.id, loanState: { not: 'RETURNED' } },
           data: {
-            loanId: loan.id,
-            damageType: act.damageType,
-            severityCoef: act.severityCoef,
-            penaltyAmount: act.penaltyAmount,
+            actualReturnDate: returnDate,
+            loanState: 'RETURNED',
+            baseRentalCost: settlement.baseRentalCost,
+            discountAmount: settlement.discountAmount,
+            overdueFine: settlement.overdueFine,
+            damageFine: settlement.damageFine,
+            finalTotalPaid: settlement.totalPayable,
+            depositRefunded: settlement.depositRefundToReader,
           },
         });
-      }
+        if (claimed.count === 0) {
+          throw new AppError(409, 'Ця книга вже повернена до бібліотеки');
+        }
 
-      await tx.bookCopy.update({
-        where: { id: loan.bookCopyId },
-        data: {
-          isAvailable: true,
-          conditionState: nextCondition,
-          ...(damageActs.length > 0
-            ? { notes: damageActs.map((a) => a.damageType).join('; ') }
-            : {}),
-        },
+        const domainLoan = new RentalLoan(
+          loan.id,
+          loan.readerId,
+          loan.bookCopyId,
+          loan.bookCopy.book.title,
+          loan.issueDate,
+          loan.expectedReturnDate,
+          loan.depositPaid,
+          loan.loanState as LoanStatus
+        );
+        domainLoan.attach(this.ledger);
+        domainLoan.attach(this.notificationService);
+
+        const finesPaid = round2(settlement.overdueFine + settlement.damageFine);
+        try {
+          domainLoan.completeReturn(
+            settlement.rentAfterDiscount,
+            finesPaid,
+            settlement.depositRefundToReader
+          );
+        } catch (err) {
+          throw new AppError(409, err instanceof Error ? err.message : 'Неможливо закрити угоду');
+        }
+
+        for (const act of damageActs) {
+          await tx.damageAct.create({
+            data: {
+              loanId: loan.id,
+              damageType: act.damageType,
+              severityCoef: act.severityCoef,
+              penaltyAmount: act.penaltyAmount,
+            },
+          });
+        }
+
+        await tx.bookCopy.update({
+          where: { id: loan.bookCopyId },
+          data: {
+            isAvailable: !isLostOrRuined,
+            conditionState: nextCondition,
+            ...(damageActs.length > 0
+              ? { notes: damageActs.map((a) => a.damageType).join('; ') }
+              : {}),
+          },
+        });
+
+        const ledgerRecords = this.ledger.drainPendingTransactions(loan.id);
+        for (const rec of ledgerRecords) {
+          await tx.financialTransaction.create({
+            data: {
+              loanId: rec.loanId,
+              txType: rec.txType,
+              amount: rec.amount,
+            },
+          });
+        }
+
+        const notifs = this.notificationService.drainPendingNotifications(loan.id);
+        for (const notif of notifs) {
+          await tx.notification.create({
+            data: {
+              readerId: notif.readerId,
+              loanId: notif.loanId,
+              type: notif.type,
+              message: notif.message,
+            },
+          });
+        }
+
+        return tx.rentalLoan.findUniqueOrThrow({
+          where: { id: loan.id },
+          include: {
+            reader: { include: { category: true } },
+            bookCopy: { include: { book: true } },
+            damages: true,
+          },
+        });
       });
-
-      const saved = await tx.rentalLoan.update({
-        where: { id: loan.id },
-        data: {
-          actualReturnDate: returnDate,
-          loanState: domainLoan.getStatus(),
-          baseRentalCost: settlement.baseRentalCost,
-          discountAmount: settlement.discountAmount,
-          overdueFine: settlement.overdueFine,
-          damageFine: settlement.damageFine,
-          finalTotalPaid: settlement.totalPayable,
-          depositRefunded: settlement.depositRefundToReader,
-        },
-        include: {
-          reader: { include: { category: true } },
-          bookCopy: { include: { book: true } },
-          damages: true,
-        },
-      });
-
-      const ledgerRecords = this.ledger.drainPendingTransactions(loan.id);
-      for (const rec of ledgerRecords) {
-        await tx.financialTransaction.create({
-          data: {
-            loanId: rec.loanId,
-            txType: rec.txType,
-            amount: rec.amount,
-          },
-        });
-      }
-
-      const notifs = this.notificationService.drainPendingNotifications(loan.id);
-      for (const notif of notifs) {
-        await tx.notification.create({
-          data: {
-            readerId: notif.readerId,
-            loanId: notif.loanId,
-            type: notif.type,
-            message: notif.message,
-          },
-        });
-      }
-
-      return saved;
-    });
+    } catch (err) {
+      this.ledger.clearPendingTransactions(loan.id);
+      this.notificationService.clearPendingNotifications(loan.id);
+      throw err;
+    }
 
     return {
       loan: this.mapLoan(updatedLoan, returnDate),
@@ -878,23 +969,28 @@ export class LibraryFacade {
       domainLoan.attach(this.notificationService);
 
       if (domainLoan.checkOverdueStatus(now)) {
-        await this.db.$transaction(async (tx) => {
-          await tx.rentalLoan.update({
-            where: { id: loan.id },
-            data: { loanState: 'OVERDUE' },
-          });
-          const notifs = this.notificationService.drainPendingNotifications(loan.id);
-          for (const notif of notifs) {
-            await tx.notification.create({
-              data: {
-                readerId: notif.readerId,
-                loanId: notif.loanId,
-                type: notif.type,
-                message: notif.message,
-              },
+        try {
+          await this.db.$transaction(async (tx) => {
+            await tx.rentalLoan.update({
+              where: { id: loan.id },
+              data: { loanState: 'OVERDUE' },
             });
-          }
-        });
+            const notifs = this.notificationService.drainPendingNotifications(loan.id);
+            for (const notif of notifs) {
+              await tx.notification.create({
+                data: {
+                  readerId: notif.readerId,
+                  loanId: notif.loanId,
+                  type: notif.type,
+                  message: notif.message,
+                },
+              });
+            }
+          });
+        } catch (err) {
+          this.notificationService.clearPendingNotifications(loan.id);
+          throw err;
+        }
         updatedCount += 1;
       }
     }
@@ -930,7 +1026,7 @@ export class LibraryFacade {
         loan_id: l.id,
         days_elapsed: Math.max(1, diffUtcDays(l.issueDate, today)),
         allowed_days: Math.max(1, diffUtcDays(l.issueDate, l.expectedReturnDate)),
-        daily_rate: l.bookCopy.book.dailyRentalRate,
+        daily_rate: l.dailyRentalRate > 0 ? l.dailyRentalRate : l.bookCopy.book.dailyRentalRate,
         deposit_paid: l.depositPaid,
         penalty_multiplier: settings.overduePenaltyMultiplier,
       }))
@@ -938,8 +1034,9 @@ export class LibraryFacade {
 
     const items: IssuedLoanItem[] = openLoans.map((l) => {
       const overdueDays = Math.max(0, diffUtcDays(l.expectedReturnDate, today));
+      const dailyRate = l.dailyRentalRate > 0 ? l.dailyRentalRate : l.bookCopy.book.dailyRentalRate;
       const projectedFine = round2(
-        overdueDays * l.bookCopy.book.dailyRentalRate * settings.overduePenaltyMultiplier
+        overdueDays * dailyRate * settings.overduePenaltyMultiplier
       );
       return {
         id: l.id,

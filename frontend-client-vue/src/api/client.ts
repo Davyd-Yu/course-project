@@ -89,10 +89,10 @@ export const api = {
 
   getCategories: () => request<ReaderCategory[]>('/categories'),
 
-  readerLogin: (phone: string) =>
+  readerLogin: (phone: string, pin: string) =>
     request<{ token: string; reader: Reader }>('/auth/reader-login', {
       method: 'POST',
-      body: JSON.stringify({ phone }),
+      body: JSON.stringify({ phone, pin }),
     }),
 
   authMe: () => request<{ role: string; reader?: Reader }>('/auth/me'),

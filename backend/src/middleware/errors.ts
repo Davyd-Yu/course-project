@@ -49,6 +49,18 @@ export function errorHandler(
     return;
   }
 
+  if (
+    typeof err === 'object' &&
+    err !== null &&
+    'code' in err &&
+    (err as { code?: string }).code === 'P2003'
+  ) {
+    res.status(409).json({
+      error: 'Неможливо виконати операцію через пов’язані записи в базі даних',
+    });
+    return;
+  }
+
   console.error('Unhandled API error:', err);
   res.status(500).json({
     error: 'Внутрішня помилка сервера',

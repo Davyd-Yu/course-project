@@ -105,13 +105,22 @@ export class OverdueDaysFineDecorator extends RentalPenaltyDecorator {
  */
 export class BookDamageFineDecorator extends RentalPenaltyDecorator {
   private readonly damageTotal: number;
+  private readonly wasCapped: boolean;
 
   constructor(
     wrappedComponent: IRentalCostComponent,
-    private readonly damages: DamageActEntity[]
+    private readonly damages: DamageActEntity[],
+    maxDamageCap?: number
   ) {
     super(wrappedComponent);
-    this.damageTotal = round2(damages.reduce((sum, d) => sum + d.penaltyAmount, 0));
+    const rawDamageTotal = round2(damages.reduce((sum, d) => sum + d.penaltyAmount, 0));
+    if (maxDamageCap !== undefined) {
+      this.damageTotal = round2(Math.min(rawDamageTotal, Math.max(0, maxDamageCap)));
+      this.wasCapped = rawDamageTotal > this.damageTotal;
+    } else {
+      this.damageTotal = rawDamageTotal;
+      this.wasCapped = false;
+    }
   }
 
   public getFineAmount(): number {
@@ -126,9 +135,12 @@ export class BookDamageFineDecorator extends RentalPenaltyDecorator {
     const details = this.damages
       .map((d) => `${d.damageType}: ${d.penaltyAmount.toFixed(2)} грн`)
       .join('; ');
+    const capNote = this.wasCapped
+      ? ` (обмежено розміром застави ${this.damageTotal.toFixed(2)} грн)`
+      : '';
     return [
       ...super.getBreakdownLines(),
-      `Штраф за пошкодження (${details}): +${this.damageTotal.toFixed(2)} грн`,
+      `Штраф за пошкодження (${details})${capNote}: +${this.damageTotal.toFixed(2)} грн`,
     ];
   }
 }

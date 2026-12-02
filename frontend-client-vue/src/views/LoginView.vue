@@ -9,14 +9,20 @@ const router = useRouter();
 const route = useRoute();
 
 const phone = ref('');
+const pin = ref('');
 const error = ref<string | null>(null);
 const submitting = ref(false);
+
+function fillDemo(demoPhone: string) {
+  phone.value = demoPhone;
+  pin.value = '1234';
+}
 
 async function handleSubmit() {
   error.value = null;
   submitting.value = true;
   try {
-    await auth.loginByPhone(phone.value);
+    await auth.loginByPhone(phone.value, pin.value);
     const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : '/cabinet';
     await router.replace(redirect);
   } catch (err) {
@@ -32,7 +38,7 @@ async function handleSubmit() {
     <div class="card login-card">
       <h1>Вхід у кабінет читача</h1>
       <p class="subtitle">
-        Введіть номер телефону, вказаний при реєстрації в картотеці бібліотеки
+        Введіть номер телефону та персональний PIN-код, вказані при реєстрації в картотеці бібліотеки
       </p>
 
       <div v-if="error" class="alert-error" style="margin-bottom: 14px">{{ error }}</div>
@@ -47,21 +53,31 @@ async function handleSubmit() {
           placeholder="+380501112233"
           class="input"
         />
+        <label for="pin-input">PIN-код</label>
+        <input
+          id="pin-input"
+          v-model="pin"
+          type="password"
+          required
+          minlength="4"
+          placeholder="••••"
+          class="input"
+        />
         <button type="submit" class="btn btn-primary" :disabled="submitting">
           {{ submitting ? 'Перевірка...' : 'Увійти' }}
         </button>
       </form>
 
       <div class="demo-box">
-        <span>Демо-читачі для перевірки:</span>
+        <span>Демо-читачі для перевірки (PIN: <strong>1234</strong>):</span>
         <div class="demo-buttons">
-          <button type="button" class="btn btn-outline btn-xs" @click="phone = '+380501112233'">
+          <button type="button" class="btn btn-outline btn-xs" @click="fillDemo('+380501112233')">
             +380501112233 (Студент)
           </button>
-          <button type="button" class="btn btn-outline btn-xs" @click="phone = '+380672223344'">
+          <button type="button" class="btn btn-outline btn-xs" @click="fillDemo('+380672223344')">
             +380672223344 (Звичайний)
           </button>
-          <button type="button" class="btn btn-outline btn-xs" @click="phone = '+380933334455'">
+          <button type="button" class="btn btn-outline btn-xs" @click="fillDemo('+380933334455')">
             +380933334455 (Пільговий)
           </button>
         </div>

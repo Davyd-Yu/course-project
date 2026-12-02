@@ -199,6 +199,7 @@ export const api = {
     phone: string;
     email?: string | null;
     categoryId: number;
+    pin?: string;
   }) =>
     request<Reader>('/readers', {
       method: 'POST',
@@ -213,6 +214,7 @@ export const api = {
       phone: string;
       email?: string | null;
       categoryId: number;
+      pin?: string;
     }
   ) =>
     request<Reader>(`/readers/${id}`, {

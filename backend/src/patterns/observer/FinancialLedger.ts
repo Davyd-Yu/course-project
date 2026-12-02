@@ -76,4 +76,8 @@ export class FinancialLedger implements IRentalObserver {
     this.pendingTransactions = this.pendingTransactions.filter((t) => t.loanId !== loanId);
     return matched;
   }
+
+  public clearPendingTransactions(loanId: number): void {
+    this.pendingTransactions = this.pendingTransactions.filter((t) => t.loanId !== loanId);
+  }
 }
