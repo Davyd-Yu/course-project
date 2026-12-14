@@ -1,13 +1,20 @@
 <script setup lang="ts">
 import { useRouter } from 'vue-router';
 import { useAuthStore } from '@/stores/auth';
+import { THEMES, type ThemeId, useThemeStore } from '@/stores/theme';
 
 const auth = useAuthStore();
+const themeStore = useThemeStore();
 const router = useRouter();
 
 function handleLogout() {
   auth.logout();
   router.push('/');
+}
+
+function handleThemeChange(event: Event) {
+  const target = event.target as HTMLSelectElement;
+  themeStore.applyTheme(target.value as ThemeId);
 }
 </script>
 
@@ -18,11 +25,22 @@ function handleLogout() {
         <span class="brand-icon">📚</span>
         <div>
           <div class="brand-title">Абонемент бібліотеки</div>
-          <div class="brand-sub">Портал читача · Варіант 20</div>
+          <div class="brand-sub">Портал читача</div>
         </div>
       </RouterLink>
 
       <nav class="nav">
+        <select
+          class="theme-select"
+          aria-label="Стиль оформлення"
+          :value="themeStore.current"
+          @change="handleThemeChange"
+        >
+          <option v-for="t in THEMES" :key="t.id" :value="t.id">
+            {{ t.label }}
+          </option>
+        </select>
+
         <RouterLink to="/" class="nav-link" active-class="nav-link-active">
           Каталог книг
         </RouterLink>

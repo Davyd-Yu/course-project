@@ -7,11 +7,7 @@ import {
   StudentDiscountStrategy,
 } from './IDiscountStrategy';
 
-/**
- * [GoF #3: Factory Method + стик зі Strategy]
- * Інкапсулює вибір та створення конкретної стратегії знижки за кодом категорії читача
- * (або динамічним відсотком з налаштувань БД).
- */
+// Підбирає стратегію знижки за кодом категорії або відсотком із налаштувань БД.
 export class DiscountStrategyFactory {
   public static createStrategy(categoryCode: string, configuredPercent?: number): IDiscountStrategy {
     const normalized = categoryCode.trim().toUpperCase();

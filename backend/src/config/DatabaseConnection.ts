@@ -1,9 +1,6 @@
 import { PrismaClient } from '@prisma/client';
 
-/**
- * [GoF #1: Singleton]
- * Гарантує єдиний екземпляр підключення до бази даних (PrismaClient) у межах усього бекенду.
- */
+// Спільний інстанс PrismaClient для бекенду.
 export class DatabaseConnection {
   private static instance: DatabaseConnection | null = null;
   private readonly prisma: PrismaClient;

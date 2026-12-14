@@ -1,5 +1,9 @@
 <script setup lang="ts">
 import AppHeader from '@/components/AppHeader.vue';
+import { useThemeStore } from '@/stores/theme';
+
+const themeStore = useThemeStore();
+themeStore.init();
 </script>
 
 <template>

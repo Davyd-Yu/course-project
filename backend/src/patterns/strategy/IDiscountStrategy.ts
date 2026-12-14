@@ -1,9 +1,5 @@
 import { round2 } from '../../domain/types';
 
-/**
- * [GoF #2: Strategy]
- * Інтерфейс алгоритму розрахунку знижки залежно від категорії читача.
- */
 export interface IDiscountStrategy {
   applyDiscount(baseCost: number): number;
   getDiscountPercent(): number;

@@ -46,6 +46,7 @@
   1. Звіт по наявному книжковому фонду.
   2. Звіт за виданими книгами із зазначенням прострочених.
   3. Звіт щодо фінансового стану абонемента.
+* **Персоналізація інтерфейсу:** перемикач 4 стилів вигляду сайту (*Світла (Класична)*, *Темна (Нічна)*, *Бібліотечна (Сепія)*, *Смарагдова (Контрастна)*) зі збереженням вибору в `localStorage` на обох клієнтських застосунках.
 
 ---
 
@@ -72,8 +73,8 @@
 
 * **Backend:** Node.js 20+, Express.js 5, TypeScript, Zod, JWT
 * **Analytics Engine:** Rust + WebAssembly (`wasm-bindgen`) — швидкісний пакетний розрахунок прострочень та фінансових метрик без блокування Event Loop (із прозорим TypeScript-фолбеком)
-* **Frontend (Admin / Бібліотекар):** React 19 + TypeScript + Tailwind CSS v4 + Vite
-* **Frontend (Client / Читач):** Vue 3 (Composition API) + Pinia + Vue Router + Vite
+* **Frontend (Admin / Бібліотекар):** React 19 + TypeScript + Tailwind CSS v4 + Vite (4 теми оформлення)
+* **Frontend (Client / Читач):** Vue 3 (Composition API) + Pinia + Vue Router + Vite (4 теми оформлення)
 * **Database:** Prisma ORM (SQLite за замовчуванням для швидкого локального запуску + готова конфігурація PostgreSQL через `docker-compose.yml` та `schema.postgresql.prisma`)
 
 ---
