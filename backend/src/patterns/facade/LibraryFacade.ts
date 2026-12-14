@@ -45,11 +45,7 @@ type LoanWithRelations = Prisma.RentalLoanGetPayload<{
   };
 }>;
 
-/**
- * [Стик GoF-патернів Singleton + Facade]
- * Єдина точка входу до бізнес-логіки бібліотеки для REST-контролерів клієнтської та адмін-частини.
- * Координує роботу БД (Singleton), Factory Method, Strategy, Decorator, State, Observer, Builder та Rust/WASM.
- */
+// Координує операції з книгами, читачами, видачами, поверненням та аналітикою.
 export class LibraryFacade {
   private static instance: LibraryFacade | null = null;
 

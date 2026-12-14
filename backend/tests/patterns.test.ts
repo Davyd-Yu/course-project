@@ -17,7 +17,7 @@ import { RentalLoan } from '../src/patterns/state/LoanStates';
 import { DiscountStrategyFactory } from '../src/patterns/strategy/DiscountStrategyFactory';
 import { RentalSettlementService } from '../src/services/RentalSettlementService';
 
-describe('GoF Patterns — Library Subscription System (Variant 20)', () => {
+describe('Library subscription core logic', () => {
   it('Singleton: DatabaseConnection & FinancialLedger return single instance', () => {
     const db1 = DatabaseConnection.getInstance();
     const db2 = DatabaseConnection.getInstance();

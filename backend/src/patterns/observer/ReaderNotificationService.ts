@@ -8,10 +8,6 @@ export interface PendingNotificationRecord {
   message: string;
 }
 
-/**
- * [GoF #6: Observer — Concrete Observer]
- * Формує персональні сповіщення для читача при видачі, простроченні чи поверненні книги.
- */
 export class ReaderNotificationService implements IRentalObserver {
   private pendingNotifications: PendingNotificationRecord[] = [];
 

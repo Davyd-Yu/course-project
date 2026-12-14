@@ -13,10 +13,6 @@ export interface RentalLoanContext {
   depositRefunded: number;
 }
 
-/**
- * [GoF #6: Observer]
- * Інтерфейс спостерігача за життєвим циклом угоди прокату.
- */
 export interface IRentalObserver {
   update(loan: RentalLoanContext, event: NotificationType): void;
 }

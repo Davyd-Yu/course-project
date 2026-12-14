@@ -4,10 +4,6 @@ import {
 } from '../../analytics/analyticsEngine';
 import { ReportColumn, ReportDTO, ReportSummaryMetric, round2 } from '../../domain/types';
 
-/**
- * [GoF #7: Builder]
- * Інтерфейс покрокового будівельника аналітичних звітів системи.
- */
 export interface IReportBuilder {
   reset(): void;
   buildHeader(): void;
@@ -29,9 +25,6 @@ export interface InventoryBookItem {
   availableCopies: number;
 }
 
-/**
- * Будівельник #1: Звіт по наявному книжковому фонду.
- */
 export class InventoryReportBuilder implements IReportBuilder {
   private report!: ReportDTO;
 
@@ -126,9 +119,6 @@ export interface IssuedLoanItem {
   projectedOverdueFine: number;
 }
 
-/**
- * Будівельник #2: Звіт за виданими книгами із зазначенням прострочених книг.
- */
 export class OverdueBooksReportBuilder implements IReportBuilder {
   private report!: ReportDTO;
 
@@ -213,9 +203,6 @@ export interface FinancialReportRow {
   description: string;
 }
 
-/**
- * Будівельник #3: Звіт щодо фінансового стану абонемента.
- */
 export class FinancialStateReportBuilder implements IReportBuilder {
   private report!: ReportDTO;
 
@@ -303,9 +290,6 @@ export class FinancialStateReportBuilder implements IReportBuilder {
   }
 }
 
-/**
- * Директор побудови звітів: задає єдину послідовність кроків для будь-якого IReportBuilder.
- */
 export class ReportDirector {
   public construct(builder: IReportBuilder): ReportDTO {
     builder.reset();

@@ -9,7 +9,6 @@ fn round2(val: f64) -> f64 {
     (val * 100.0).round() / 100.0
 }
 
-/// Вхідна структура активної/виданої угоди прокату, що передається з Node.js
 #[derive(Deserialize)]
 pub struct LoanInput {
     pub loan_id: u32,
@@ -21,7 +20,6 @@ pub struct LoanInput {
     pub penalty_multiplier: f64,
 }
 
-/// Вихідна структура агрегованого звіту по прострочених угодах
 #[derive(Serialize, Deserialize, Debug, PartialEq)]
 pub struct OverdueAnalyticsSummary {
     pub total_checked_loans: usize,
@@ -31,7 +29,6 @@ pub struct OverdueAnalyticsSummary {
     pub overdue_loan_ids: Vec<u32>,
 }
 
-/// Вхідна структура фінансової транзакції для фінансового звіту
 #[derive(Deserialize)]
 pub struct TransactionInput {
     pub tx_type: String,
@@ -40,7 +37,6 @@ pub struct TransactionInput {
     pub loan_is_active: Option<bool>,
 }
 
-/// Вихідна структура агрегованого фінансового звіту абонемента
 #[derive(Serialize, Deserialize, Debug, PartialEq)]
 pub struct FinancialAnalyticsSummary {
     pub active_deposits_held: f64,
@@ -51,7 +47,6 @@ pub struct FinancialAnalyticsSummary {
     pub total_cash_in_library: f64,
 }
 
-/// Пакетний аналіз портфеля активних угод прокату та прогноз пені за прострочення
 #[wasm_bindgen]
 pub fn analyze_overdue_portfolio(loans_json: &str) -> String {
     let loans: Vec<LoanInput> = serde_json::from_str(loans_json).unwrap_or_default();
@@ -84,7 +79,6 @@ pub fn analyze_overdue_portfolio(loans_json: &str) -> String {
     serde_json::to_string(&summary).unwrap_or_else(|_| "{}".to_string())
 }
 
-/// Агрегація фінансового стану абонемента на основі журналу транзакцій
 #[wasm_bindgen]
 pub fn calculate_financial_summary(transactions_json: &str) -> String {
     let transactions: Vec<TransactionInput> =

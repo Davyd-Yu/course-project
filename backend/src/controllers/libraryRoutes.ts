@@ -92,7 +92,7 @@ const updateSettingsSchema = z.object({
   defaultLoanDays: z.number().int().min(1).max(365).optional(),
 });
 
-// ================= ПУБЛІЧНІ МАРШРУТИ =================
+// Публічні маршрути
 
 router.get('/health', (_req, res) => {
   res.json({
@@ -128,7 +128,7 @@ router.get('/damage-types', (_req, res) => {
   res.json(facade.getDamageTypes());
 });
 
-// ================= ПЕРСОНАЛ (LIBRARIAN, ADMIN) =================
+// Персонал (LIBRARIAN, ADMIN)
 
 router.get('/dashboard', requireAuth, requireRoles('LIBRARIAN', 'ADMIN'), async (_req, res) => {
   res.json(await facade.getDashboardStats());
@@ -209,7 +209,7 @@ router.get('/reports/overdue', requireAuth, requireRoles('LIBRARIAN', 'ADMIN'), 
   res.json(await facade.getOverdueReport());
 });
 
-// ================= АДМІНІСТРАТОР (ADMIN) =================
+// Адміністратор (ADMIN)
 
 router.post('/books', requireAuth, requireRoles('ADMIN'), async (req, res) => {
   const parsed = createBookSchema.parse(req.body);
@@ -259,7 +259,7 @@ router.get('/transactions', requireAuth, requireRoles('ADMIN'), async (req, res)
   res.json(await facade.listTransactions(Number.isFinite(limit) ? limit : 50));
 });
 
-// ================= ЧИТАЧ (READER) =================
+// Кабінет читача (READER)
 
 router.get('/me', requireAuth, requireRoles('READER'), async (req: AuthenticatedRequest, res) => {
   res.json(await facade.getReaderCabinet(req.auth!.sub));

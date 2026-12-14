@@ -4,15 +4,18 @@ import {
   FileBarChart2,
   LayoutDashboard,
   LogOut,
+  Palette,
   PlusCircle,
   Settings,
   Users,
 } from 'lucide-react';
 import { NavLink, Outlet } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
+import { THEME_OPTIONS, type ThemeId, useTheme } from '../theme/ThemeContext';
 
 export function Layout() {
   const { user, isAdmin, logout } = useAuth();
+  const { theme, setTheme } = useTheme();
 
   const navItems = [
     { to: '/', label: 'Огляд', icon: LayoutDashboard, end: true },
@@ -88,23 +91,40 @@ export function Layout() {
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="no-print flex items-center justify-between border-b border-slate-200 bg-white px-8 py-4">
+        <header className="no-print flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white px-8 py-4">
           <div>
             <h1 className="text-base font-semibold text-slate-900">
               Автоматизоване робоче місце персоналу бібліотеки
             </h1>
             <p className="text-xs text-slate-500">
-              Варіант 20 · Облік прокату, застав, знижок, штрафів та звітності
+              Облік прокату, застав, знижок, штрафів та звітності
             </p>
           </div>
-          <a
-            href="http://localhost:5174"
-            target="_blank"
-            rel="noreferrer"
-            className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600 transition hover:bg-slate-100"
-          >
-            Портал читача ↗
-          </a>
+          <div className="flex items-center gap-2.5">
+            <label className="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-600">
+              <Palette className="h-3.5 w-3.5 shrink-0" />
+              <select
+                aria-label="Стиль оформлення"
+                value={theme}
+                onChange={(e) => setTheme(e.target.value as ThemeId)}
+                className="bg-transparent text-xs font-medium text-slate-700 outline-none cursor-pointer"
+              >
+                {THEME_OPTIONS.map((opt) => (
+                  <option key={opt.id} value={opt.id}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <a
+              href="http://localhost:5174"
+              target="_blank"
+              rel="noreferrer"
+              className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600 transition hover:bg-slate-100"
+            >
+              Портал читача ↗
+            </a>
+          </div>
         </header>
 
         <main className="flex-1 p-8">

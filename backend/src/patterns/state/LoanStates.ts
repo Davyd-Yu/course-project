@@ -1,10 +1,6 @@
 import { LoanStatus, NotificationType, toUtcDateOnly } from '../../domain/types';
 import { IRentalObserver, IRentalSubject, RentalLoanContext } from '../observer/IRentalObserver';
 
-/**
- * [GoF #5: State]
- * Інтерфейс стану договору прокату книги.
- */
 export interface IRentalState {
   getStatusName(): LoanStatus;
   checkOverdue(loan: RentalLoan, currentDate: Date): boolean;
@@ -76,11 +72,6 @@ export class ReturnedLoanState implements IRentalState {
   }
 }
 
-/**
- * [Стик GoF-патернів State + Observer]
- * Контекст договору прокату: делегує переходи станів конкретному IRentalState
- * та сповіщає підписаних спостерігачів (FinancialLedger, ReaderNotificationService).
- */
 export class RentalLoan implements IRentalSubject, RentalLoanContext {
   private state: IRentalState;
   private observers: IRentalObserver[] = [];

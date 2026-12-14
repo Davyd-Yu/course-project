@@ -7,11 +7,7 @@ export interface LedgerTransactionRecord {
   amount: number;
 }
 
-/**
- * [Стик GoF-патернів Singleton + Observer]
- * Єдина фінансова книга абонемента: реагує на події видачі та повернення книг,
- * підтримує оперативний фінансовий стан і формує перелік транзакцій для запису в БД.
- */
+// Фіксує операції застав, оплат прокату та штрафів при подіях видачі й повернення.
 export class FinancialLedger implements IRentalObserver {
   private static instance: FinancialLedger | null = null;
 

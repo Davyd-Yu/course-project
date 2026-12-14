@@ -3,9 +3,6 @@ import { round2 } from '../../domain/types';
 import { IDiscountStrategy } from '../strategy/IDiscountStrategy';
 import { IRentalCostComponent } from './IRentalCostComponent';
 
-/**
- * Конкретний компонент: базова вартість прокату за тарифом книги, терміном та знижкою читача.
- */
 export class BaseDurationRentalCost implements IRentalCostComponent {
   public readonly effectiveDays: number;
 
@@ -49,10 +46,6 @@ export class BaseDurationRentalCost implements IRentalCostComponent {
   }
 }
 
-/**
- * [GoF #4: Decorator — Abstract Decorator]
- * Абстрактна обгортка для динамічного накладання штрафів поверх базової вартості прокату.
- */
 export abstract class RentalPenaltyDecorator implements IRentalCostComponent {
   constructor(protected readonly wrappedComponent: IRentalCostComponent) {}
 
@@ -69,9 +62,6 @@ export abstract class RentalPenaltyDecorator implements IRentalCostComponent {
   }
 }
 
-/**
- * Декоратор пені за прострочення очікуваної дати повернення книги.
- */
 export class OverdueDaysFineDecorator extends RentalPenaltyDecorator {
   private readonly fineAmount: number;
 
@@ -100,9 +90,6 @@ export class OverdueDaysFineDecorator extends RentalPenaltyDecorator {
   }
 }
 
-/**
- * Декоратор штрафів за завдану книзі шкоду (акти пошкоджень).
- */
 export class BookDamageFineDecorator extends RentalPenaltyDecorator {
   private readonly damageTotal: number;
   private readonly wasCapped: boolean;

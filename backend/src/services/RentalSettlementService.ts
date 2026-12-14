@@ -24,11 +24,7 @@ export interface SettlementWithActs {
   damageActs: DamageActEntity[];
 }
 
-/**
- * [Стик GoF-патернів Strategy + Decorator]
- * Комбінує стратегію знижки категорії читача з ланцюжком декораторів штрафів
- * для формування остаточного взаєморозрахунку при поверненні книги.
- */
+// Розрахунок остаточної вартості прокату з урахуванням знижок, прострочень і пошкоджень.
 export class RentalSettlementService {
   public calculateSettlement(input: SettlementInput): SettlementWithActs {
     const strategy = DiscountStrategyFactory.createStrategy(
